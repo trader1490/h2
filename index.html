@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Delta Exchange India — BB & MACD Live Screener</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2a2f3d;
+      --text: #e6e9ef;
+      --muted: #8b949e;
+      --red: #f23645;
+      --green: #089981;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    h1 { margin: 0 0 4px 0; font-size: 20px; }
+    .subtitle { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+
+    /* Sticky Top Header & Scanners */
+    .sticky-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      background: var(--card);
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .btn-group { display: flex; gap: 4px; border-right: 1px solid var(--border); padding-right: 8px; }
+    .btn-group:last-child { border-right: none; }
+    button {
+      background: #222634;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    .status { margin-left: auto; font-size: 12px; color: var(--muted); }
+
+    /* Two Filtered Sections */
+    .scanners {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 800px) { .scanners { grid-template-columns: 1fr; } }
+    .scanner-box {
+      background: var(--card);
+      border-radius: 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+    }
+    .scanner-box.bearish { border-color: rgba(242, 54, 69, 0.55); }
+    .scanner-box.bullish { border-color: rgba(8, 153, 129, 0.55); }
+    .scanner-box h3 { margin: 0 0 8px 0; font-size: 13px; display: flex; justify-content: space-between; }
+    .scanner-box.bearish h3 { color: var(--red); }
+    .scanner-box.bullish h3 { color: var(--green); }
+    .badge-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      min-height: 26px;
+      max-height: 82px;
+      overflow-y: auto;
+      align-items: center;
+    }
+    .signal-badge {
+      background: #232836;
+      color: #fff;
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .signal-badge.bearish { border: 1px solid var(--red); }
+    .signal-badge.bullish { border: 1px solid var(--green); }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .charts-grid.single-col { grid-template-columns: 1fr; }
+    @media (max-width: 900px) { .charts-grid { grid-template-columns: 1fr; } }
+    .chart-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+    }
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .chart-title { font-weight: 700; }
+    .chart-meta { color: var(--muted); font-size: 11px; }
+    .price-chart { width: 100%; height: 230px; }
+    .macd-chart { width: 100%; height: 105px; margin-top: 4px; border-top: 1px dashed var(--border); }
+    .load-status-bar {
+      text-align: center;
+      margin: 20px 0 36px 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Delta Exchange India All Crypto Multi-Timeframe Charts</h1>
+  <div class="subtitle">Live Mark & Stitched Traded Candles • BB (20, 2) + MACD (12, 26, 9)</div>
+
+  <div class="sticky-header">
+    <!-- Top Controls -->
+    <div class="controls">
+      <div class="btn-group" id="tf-group">
+        <button data-tf="5m" class="active">5m</button>
+        <button data-tf="15m">15m</button>
+        <button data-tf="1h">1h</button>
+        <button data-tf="1d">1d</button>
+      </div>
+
+      <div class="btn-group" id="price-type-group">
+        <button data-ptype="mark" class="active">Mark Price (Continuous)</button>
+        <button data-ptype="traded">Traded Price (Stitched)</button>
+      </div>
+
+      <div class="btn-group" id="market-group">
+        <button data-mkt="all" class="active">All Markets</button>
+        <button data-mkt="perpetual_futures">Perpetual Futures</button>
+        <button data-mkt="spot">Spot Markets</button>
+      </div>
+
+      <div class="btn-group" id="grid-group">
+        <button data-cols="2" class="active">2-Col Grid</button>
+        <button data-cols="1">1-Col Full</button>
+      </div>
+
+      <div class="btn-group" id="refresh-group">
+        <button data-sec="0" class="active">Refresh: Off</button>
+        <button data-sec="15">15s</button>
+        <button data-sec="30">30s</button>
+        <button data-sec="60">60s</button>
+      </div>
+
+      <div class="status" id="status-text">Connecting to Delta Exchange India API...</div>
+    </div>
+
+    <!-- Separate Filtered Sections -->
+    <div class="scanners">
+      <div class="scanner-box bearish">
+        <h3>
+          <span>1. MACD Negative + Touching Upper BB</span>
+          <span id="count-cond1">0 found</span>
+        </h3>
+        <div class="badge-list" id="list-cond1">
+          <span style="color: var(--muted); font-size: 12px;">Scanning pairs...</span>
+        </div>
+      </div>
+
+      <div class="scanner-box bullish">
+        <h3>
+          <span>2. MACD Positive + Touching Lower BB</span>
+          <span id="count-cond2">0 found</span>
+        </h3>
+        <div class="badge-list" id="list-cond2">
+          <span style="color: var(--muted); font-size: 12px;">Scanning pairs...</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Charts Container -->
+  <div class="charts-grid" id="charts-grid"></div>
+
+  <div class="load-status-bar" id="bottom-loader-text">
+    Auto-loading pairs...
+  </div>
+
+  <script>
+    const API_BASE = "https://api.india.delta.exchange";
+    const TF_SECONDS = { "5m": 300, "15m": 900, "1h": 3600, "1d": 86400 };
+    const BATCH_SIZE = 10;
+
+    let state = {
+      timeframe: "5m",
+      priceType: "mark",
+      marketType: "all",
+      refreshSec: 0,
+      allProducts: [],
+      filteredProducts: [],
+      loadedCount: 0,
+      isLoadingBatch: false,
+      loadSessionId: 0,
+      candlesCache: {},
+      chartInstances: {},
+      refreshTimer: null
+    };
+
+    const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+
+    // 1. Fetch active products from Delta Exchange India
+    async function fetchProducts() {
+      setStatus("Fetching active markets from Delta Exchange India...");
+      try {
+        const res = await fetch(`${API_BASE}/v2/products`);
+        const json = await res.json();
+        state.allProducts = (json.result || []).filter(p =>
+          p.state === "live" &&
+          (p.contract_type === "perpetual_futures" || p.contract_type === "spot")
+        );
+        applyMarketFilter();
+      } catch (err) {
+        setStatus("API Error: Unable to connect (check internet connection).");
+        console.error(err);
+      }
+    }
+
+    function applyMarketFilter() {
+      if (state.marketType === "all") {
+        state.filteredProducts = [...state.allProducts];
+      } else {
+        state.filteredProducts = state.allProducts.filter(p => p.contract_type === state.marketType);
+      }
+      resetAndAutoLoadAll();
+    }
+
+    function resetAndAutoLoadAll() {
+      state.loadSessionId += 1;
+      const currentSession = state.loadSessionId;
+
+      Object.values(state.chartInstances).forEach(obj => {
+        obj.priceChart.remove();
+        obj.macdChart.remove();
+      });
+      state.chartInstances = {};
+      state.candlesCache = {};
+      state.loadedCount = 0;
+      state.isLoadingBatch = false;
+      document.getElementById("charts-grid").innerHTML = "";
+      document.getElementById("list-cond1").innerHTML = `<span style="color: var(--muted); font-size: 12px;">Scanning pairs...</span>`;
+      document.getElementById("list-cond2").innerHTML = `<span style="color: var(--muted); font-size: 12px;">Scanning pairs...</span>`;
+      document.getElementById("count-cond1").textContent = "0 found";
+      document.getElementById("count-cond2").textContent = "0 found";
+
+      autoLoadLoop(currentSession);
+    }
+
+    // 2. Automatically load all pairs sequentially in smooth batches
+    async function autoLoadLoop(sessionId) {
+      if (state.isLoadingBatch) return;
+      state.isLoadingBatch = true;
+
+      const bottomEl = document.getElementById("bottom-loader-text");
+
+      while (
+        sessionId === state.loadSessionId &&
+        state.loadedCount < state.filteredProducts.length
+      ) {
+        const nextBatch = state.filteredProducts.slice(state.loadedCount, state.loadedCount + BATCH_SIZE);
+        const startIdx = state.loadedCount + 1;
+        const endIdx = state.loadedCount + nextBatch.length;
+
+        setStatus(`Auto-loading ${startIdx}–${endIdx} of ${state.filteredProducts.length} pairs...`);
+        bottomEl.textContent = `Loading pairs ${startIdx}–${endIdx} of ${state.filteredProducts.length}...`;
+
+        await Promise.all(nextBatch.map(product => fetchAndRenderPair(product.symbol, sessionId)));
+
+        if (sessionId !== state.loadSessionId) return;
+
+        state.loadedCount += nextBatch.length;
+        updateSignals();
+
+        // Short pause to respect API rate limits and keep UI responsive
+        await sleep(250);
+      }
+
+      if (sessionId === state.loadSessionId) {
+        state.isLoadingBatch = false;
+        setStatus(`All ${state.loadedCount} / ${state.filteredProducts.length} pairs loaded`);
+        bottomEl.textContent = `All ${state.loadedCount} pairs loaded`;
+      }
+    }
+
+    // 3. Fetch & Stitch OHLC candles for smooth TradingView-style rendering
+    async function fetchCandles(symbol) {
+      const sec = TF_SECONDS[state.timeframe];
+      const end = Math.floor(Date.now() / 1000);
+      const start = end - (120 * sec);
+      const apiSymbol = state.priceType === "mark" ? `MARK:${symbol}` : symbol;
+
+      const url = `${API_BASE}/v2/history/candles?resolution=${state.timeframe}&symbol=${encodeURIComponent(apiSymbol)}&start=${start}&end=${end}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (!json.result || json.result.length === 0) return [];
+
+      const raw = json.result
+        .map(c => ({
+          time: Number(c.time),
+          open: Number(c.open),
+          high: Number(c.high),
+          low: Number(c.low),
+          close: Number(c.close)
+        }))
+        .filter(c => !isNaN(c.open) && !isNaN(c.close))
+        .sort((a, b) => a.time - b.time);
+
+      if (raw.length === 0) return [];
+
+      // Stitch gaps so low-volume candles connect cleanly
+      const stitched = [raw[0]];
+      for (let i = 1; i < raw.length; i++) {
+        const prev = stitched[stitched.length - 1];
+        const curr = { ...raw[i] };
+
+        if (state.priceType === "traded" && curr.open === curr.close && curr.high === curr.low) {
+          curr.open = prev.close;
+          curr.high = Math.max(curr.high, curr.open);
+          curr.low = Math.min(curr.low, curr.open);
+        }
+        stitched.push(curr);
+      }
+
+      return stitched;
+    }
+
+    // 4. Calculate BB (20, 2) & MACD (12, 26, 9)
+    function computeIndicators(candles) {
+      const closes = candles.map(c => c.close);
+
+      const calcEMA = (arr, period) => {
+        const k = 2 / (period + 1);
+        const out = [arr[0]];
+        for (let i = 1; i < arr.length; i++) {
+          out.push(arr[i] * k + out[i - 1] * (1 - k));
+        }
+        return out;
+      };
+
+      const ema12 = calcEMA(closes, 12);
+      const ema26 = calcEMA(closes, 26);
+      const macdLine = ema12.map((v, i) => v - ema26[i]);
+      const signalLine = calcEMA(macdLine, 9);
+
+      const upperBB = [];
+      const lowerBB = [];
+      const basisBB = [];
+      const macdSeries = [];
+      const signalSeries = [];
+      const histSeries = [];
+
+      for (let i = 0; i < candles.length; i++) {
+        const t = candles[i].time;
+        const mVal = macdLine[i];
+        const sVal = signalLine[i];
+        const hist = mVal - sVal;
+
+        macdSeries.push({ time: t, value: mVal });
+        signalSeries.push({ time: t, value: sVal });
+        histSeries.push({
+          time: t,
+          value: hist,
+          color: hist >= 0 ? "rgba(8, 153, 129, 0.75)" : "rgba(242, 54, 69, 0.75)"
+        });
+
+        if (i >= 19) {
+          const slice = closes.slice(i - 19, i + 1);
+          const mean = slice.reduce((a, b) => a + b, 0) / 20;
+          const variance = slice.reduce((a, b) => a + Math.pow(b - mean, 2), 0) / 20;
+          const std = Math.sqrt(variance);
+
+          basisBB.push({ time: t, value: mean });
+          upperBB.push({ time: t, value: mean + 2 * std });
+          lowerBB.push({ time: t, value: mean - 2 * std });
+        }
+      }
+
+      return { upperBB, basisBB, lowerBB, macdSeries, signalSeries, histSeries };
+    }
+
+    // Dynamic precision helper for small-priced altcoins
+    function getPriceFormat(price) {
+      if (price >= 100) return { type: "price", precision: 2, minMove: 0.01 };
+      if (price >= 1) return { type: "price", precision: 4, minMove: 0.0001 };
+      if (price >= 0.01) return { type: "price", precision: 6, minMove: 0.000001 };
+      return { type: "price", precision: 8, minMove: 0.00000001 };
+    }
+
+    function getMacdFormat(price) {
+      if (price >= 100) return { type: "price", precision: 3, minMove: 0.001 };
+      if (price >= 1) return { type: "price", precision: 5, minMove: 0.00001 };
+      if (price >= 0.01) return { type: "price", precision: 7, minMove: 0.0000001 };
+      return { type: "price", precision: 9, minMove: 0.000000001 };
+    }
+
+    // 5. Render or Update Chart Card
+    async function fetchAndRenderPair(symbol, sessionId) {
+      try {
+        const candles = await fetchCandles(symbol);
+        if (sessionId !== state.loadSessionId) return;
+        if (candles.length < 30) return;
+
+        state.candlesCache[symbol] = candles;
+        const ind = computeIndicators(candles);
+        const latestClose = candles[candles.length - 1].close;
+        const pFormat = getPriceFormat(latestClose);
+        const mFormat = getMacdFormat(latestClose);
+
+        let card = document.getElementById(`card-${symbol}`);
+        if (!card) {
+          card = document.createElement("div");
+          card.className = "chart-card";
+          card.id = `card-${symbol}`;
+          card.innerHTML = `
+            <div class="chart-header">
+              <span class="chart-title">${symbol}</span>
+              <span class="chart-meta" id="meta-${symbol}">${latestClose}</span>
+            </div>
+            <div class="price-chart" id="pchart-${symbol}"></div>
+            <div class="macd-chart" id="mchart-${symbol}"></div>
+          `;
+          document.getElementById("charts-grid").appendChild(card);
+
+          const commonOpts = {
+            layout: { background: { color: "#181b24" }, textColor: "#8b949e" },
+            grid: { vertLines: { color: "#222634" }, horzLines: { color: "#222634" } },
+            timeScale: {
+              timeVisible: true,
+              secondsVisible: false,
+              rightOffset: 3,
+              barSpacing: 7,
+              minBarSpacing: 3
+            },
+            rightPriceScale: { borderColor: "#2a2f3d" },
+            crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+          };
+
+          const pEl = document.getElementById(`pchart-${symbol}`);
+          const mEl = document.getElementById(`mchart-${symbol}`);
+
+          const priceChart = LightweightCharts.createChart(pEl, { ...commonOpts, width: pEl.clientWidth, height: 230 });
+          const macdChart = LightweightCharts.createChart(mEl, { ...commonOpts, width: mEl.clientWidth, height: 105 });
+
+          const candleSeries = priceChart.addCandlestickSeries({
+            upColor: "#089981",
+            downColor: "#f23645",
+            borderUpColor: "#089981",
+            borderDownColor: "#f23645",
+            wickUpColor: "#089981",
+            wickDownColor: "#f23645",
+            priceFormat: pFormat
+          });
+
+          const uSeries = priceChart.addLineSeries({ color: "rgba(41, 98, 255, 0.85)", lineWidth: 1.2, priceLineVisible: false, priceFormat: pFormat });
+          const bSeries = priceChart.addLineSeries({ color: "rgba(255, 109, 0, 0.85)", lineWidth: 1.2, priceLineVisible: false, priceFormat: pFormat });
+          const lSeries = priceChart.addLineSeries({ color: "rgba(41, 98, 255, 0.85)", lineWidth: 1.2, priceLineVisible: false, priceFormat: pFormat });
+
+          const hSeries = macdChart.addHistogramSeries({ priceLineVisible: false, priceFormat: mFormat });
+          const mSeries = macdChart.addLineSeries({ color: "#2962ff", lineWidth: 1.5, priceLineVisible: false, priceFormat: mFormat });
+          const sSeries = macdChart.addLineSeries({ color: "#ff6d00", lineWidth: 1.5, priceLineVisible: false, priceFormat: mFormat });
+
+          // Synchronize panning/zooming between Price and MACD charts
+          let isSyncing = false;
+          priceChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+            if (isSyncing || !range) return;
+            isSyncing = true;
+            macdChart.timeScale().setVisibleLogicalRange(range);
+            isSyncing = false;
+          });
+          macdChart.timeScale().subscribeVisibleLogicalRangeChange(range => {
+            if (isSyncing || !range) return;
+            isSyncing = true;
+            priceChart.timeScale().setVisibleLogicalRange(range);
+            isSyncing = false;
+          });
+
+          state.chartInstances[symbol] = { priceChart, macdChart, candleSeries, uSeries, bSeries, lSeries, hSeries, mSeries, sSeries };
+        }
+
+        document.getElementById(`meta-${symbol}`).textContent = `Last: ${latestClose}`;
+        const inst = state.chartInstances[symbol];
+        inst.candleSeries.setData(candles);
+        inst.uSeries.setData(ind.upperBB);
+        inst.bSeries.setData(ind.basisBB);
+        inst.lSeries.setData(ind.lowerBB);
+        inst.hSeries.setData(ind.histSeries);
+        inst.mSeries.setData(ind.macdSeries);
+        inst.sSeries.setData(ind.signalSeries);
+
+        // Zoom to latest 65 candles so bodies are crisp and clearly visible
+        const totalBars = candles.length;
+        if (totalBars > 65) {
+          const visibleRange = { from: totalBars - 65, to: totalBars + 2 };
+          inst.priceChart.timeScale().setVisibleLogicalRange(visibleRange);
+          inst.macdChart.timeScale().setVisibleLogicalRange(visibleRange);
+        }
+      } catch (e) {
+        console.warn(`Failed ${symbol}`, e);
+      }
+    }
+
+    // 6. Filter Logic for Your Two Conditions
+    function updateSignals() {
+      const cond1Matches = []; // MACD negative + touching Upper BB
+      const cond2Matches = []; // MACD positive + touching Lower BB
+
+      for (const [symbol, candles] of Object.entries(state.candlesCache)) {
+        if (candles.length < 30) continue;
+        const ind = computeIndicators(candles);
+        const lastCandle = candles[candles.length - 1];
+        const lastHist = ind.histSeries[ind.histSeries.length - 1].value;
+        const lastUpper = ind.upperBB[ind.upperBB.length - 1].value;
+        const lastLower = ind.lowerBB[ind.lowerBB.length - 1].value;
+
+        // Condition 1: MACD negative (histogram < 0) & candle high touches/crosses upper BB
+        if (lastHist < 0 && lastCandle.high >= lastUpper) {
+          cond1Matches.push({ symbol, price: lastCandle.close });
+        }
+
+        // Condition 2: MACD positive (histogram > 0) & candle low touches/crosses lower BB
+        if (lastHist > 0 && lastCandle.low <= lastLower) {
+          cond2Matches.push({ symbol, price: lastCandle.close });
+        }
+      }
+
+      renderSignalBadges("list-cond1", "count-cond1", cond1Matches, "bearish");
+      renderSignalBadges("list-cond2", "count-cond2", cond2Matches, "bullish");
+    }
+
+    function renderSignalBadges(listId, countId, matches, type) {
+      const container = document.getElementById(listId);
+      document.getElementById(countId).textContent = `${matches.length} found`;
+
+      if (matches.length === 0) {
+        container.innerHTML = `<span style="color: var(--muted); font-size: 12px;">No pairs matching right now</span>`;
+        return;
+      }
+
+      container.innerHTML = matches.map(m => `
+        <div class="signal-badge ${type}" onclick="document.getElementById('card-${m.symbol}')?.scrollIntoView({ behavior: 'smooth', block: 'center' })">
+          ${m.symbol} • ${m.price}
+        </div>
+      `).join("");
+    }
+
+    // 7. Refresh & UI Event Listeners
+    async function refreshLoadedPairs() {
+      const symbols = Object.keys(state.candlesCache);
+      if (symbols.length === 0) return;
+      const currentSession = state.loadSessionId;
+      setStatus(`Refreshing ${symbols.length} pairs...`);
+      await Promise.all(symbols.map(sym => fetchAndRenderPair(sym, currentSession)));
+      if (currentSession !== state.loadSessionId) return;
+      updateSignals();
+      setStatus(`${symbols.length} / ${state.filteredProducts.length} loaded (Updated ${new Date().toLocaleTimeString()})`);
+    }
+
+    function setStatus(msg) {
+      document.getElementById("status-text").textContent = msg;
+    }
+
+    function bindGroup(groupId, callback) {
+      const group = document.getElementById(groupId);
+      group.addEventListener("click", e => {
+        if (e.target.tagName !== "BUTTON") return;
+        group.querySelectorAll("button").forEach(b => b.classList.remove("active"));
+        e.target.classList.add("active");
+        callback(e.target.dataset);
+      });
+    }
+
+    bindGroup("tf-group", d => { state.timeframe = d.tf; resetAndAutoLoadAll(); });
+    bindGroup("price-type-group", d => { state.priceType = d.ptype; resetAndAutoLoadAll(); });
+    bindGroup("market-group", d => { state.marketType = d.mkt; applyMarketFilter(); });
+    bindGroup("grid-group", d => {
+      const grid = document.getElementById("charts-grid");
+      grid.classList.toggle("single-col", d.cols === "1");
+      window.dispatchEvent(new Event("resize"));
+    });
+    bindGroup("refresh-group", d => {
+      clearInterval(state.refreshTimer);
+      const sec = Number(d.sec);
+      if (sec > 0) {
+        state.refreshTimer = setInterval(refreshLoadedPairs, sec * 1000);
+      }
+    });
+
+    // Handle window resize for charts
+    window.addEventListener("resize", () => {
+      for (const [sym, inst] of Object.entries(state.chartInstances)) {
+        const pEl = document.getElementById(`pchart-${sym}`);
+        const mEl = document.getElementById(`mchart-${sym}`);
+        if (pEl && mEl) {
+          inst.priceChart.applyOptions({ width: pEl.clientWidth });
+          inst.macdChart.applyOptions({ width: mEl.clientWidth });
+        }
+      }
+    });
+
+    // Start app
+    fetchProducts();
+  </script>
+</body>
+</html>
